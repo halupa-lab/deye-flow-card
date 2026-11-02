@@ -36,7 +36,6 @@ load: sensor.deye_inverter_load_power
 | `title` | no | Card title; `''` hides it |
 | `invert_grid` | no | `true` if your grid sensor is negative while importing. Default `false` |
 | `invert_battery` | no | `true` if your battery sensor is negative while discharging. Default `false` |
-| `min_power` | no | W; below this a line counts as idle and has no moving dot. Default `15` |
 | `dot_speed` | no | Speed of the moving dots: `2` = twice as fast, `0.5` = twice as slow. Default `1` |
 
 The dots move faster with more power. With "reduce motion" turned on in the operating system, they are hidden.

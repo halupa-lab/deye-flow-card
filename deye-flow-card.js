@@ -3,7 +3,7 @@
  *
  * Vanilla Web Component: no build step, no dependencies, read-only (no controls).
  */
-const CARD_VERSION = '0.1.3';
+const CARD_VERSION = '0.1.4';
 
 // Temporary name: the old hand-installed card owns `deye-flow-card` until this one replaces it.
 const CARD_TAG = 'deye-flow-card-dev';
@@ -58,9 +58,8 @@ const batteryIcon = (soc, charging) => {
 };
 
 // Direction words follow the sign: plus = toward the inverter (import, discharge).
-// Within ±min_power the line counts as idle and the plain name is shown.
-const dirLabel = (name, w, min, plus, minus) =>
-  w == null || Math.abs(w) < min ? name : `${name}: ${w > 0 ? plus : minus}`;
+// Exactly 0 W or no data has no direction, so the plain name is shown.
+const dirLabel = (name, w, plus, minus) => (!w ? name : `${name}: ${w > 0 ? plus : minus}`);
 
 // Seconds for one dot to run the whole line: more power = faster dot (values from the reference).
 // `dot_speed` in YAML scales them.
@@ -133,7 +132,6 @@ class DeyeFlowCard extends HTMLElement {
       title: def.title,
       invert_battery: false, // true if the battery sensor is NEGATIVE while discharging
       invert_grid: false,    // true if the grid sensor is NEGATIVE while importing
-      min_power: 15,         // W; below this a line counts as idle (sensor noise around zero)
       dot_speed: 1,          // 2 = twice as fast, 0.5 = twice as slow
       ...config,
       view,
@@ -250,7 +248,6 @@ class DeyeFlowCard extends HTMLElement {
 
   _update() {
     const c = this._config;
-    const min = c.min_power;
     const pv = this._watts(c.pv);
     let grid = this._watts(c.grid);
     let bat = this._watts(c.battery);
@@ -272,11 +269,11 @@ class DeyeFlowCard extends HTMLElement {
     this._el('node-grid').classList.toggle('off', gridOff);
     this._el('path-grid').classList.toggle('off', gridOff);
     this._setIcon('icon-grid', gridOff ? 'mdi:transmission-tower-off' : NODES.grid.icon);
-    this._setText('lbl-grid', gridOff ? `${NODES.grid.label}: немає` : dirLabel(NODES.grid.label, grid, min, 'імпорт', 'експорт'));
-    this._setText('lbl-battery', dirLabel(NODES.battery.label, bat, min, 'розряд', 'заряд'));
+    this._setText('lbl-grid', gridOff ? `${NODES.grid.label}: немає` : dirLabel(NODES.grid.label, grid, 'імпорт', 'експорт'));
+    this._setText('lbl-battery', dirLabel(NODES.battery.label, bat, 'розряд', 'заряд'));
     // SOC sits inside the battery box; `.extra:empty` hides it when there is no value.
     this._setText('extra-battery', soc == null ? '' : fmtPct(soc));
-    this._setIcon('icon-battery', batteryIcon(soc, bat != null && bat <= -min));
+    this._setIcon('icon-battery', batteryIcon(soc, bat != null && bat < 0));
 
     // flow > 0 = energy goes TOWARD the inverter (the direction the paths are drawn in).
     this._setDot('pv', pv);
@@ -290,7 +287,7 @@ class DeyeFlowCard extends HTMLElement {
 
   _setDot(key, flow) {
     const c = this._config;
-    const active = flow != null && Math.abs(flow) >= c.min_power;
+    const active = !!flow; // any non-zero power moves a dot; 0 W and no data do not
     const speed = c.dot_speed > 0 ? c.dot_speed : 1;
     if (active) {
       // Keep the phase: when power changes, the dot changes speed instead of jumping.
