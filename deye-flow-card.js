@@ -3,7 +3,7 @@
  *
  * Vanilla Web Component: no build step, no dependencies, read-only (no controls).
  */
-const CARD_VERSION = '0.1.5';
+const CARD_VERSION = '0.1.6';
 
 // Temporary name: the old hand-installed card owns `deye-flow-card` until this one replaces it.
 const CARD_TAG = 'deye-flow-card-dev';
