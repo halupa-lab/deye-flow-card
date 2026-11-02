@@ -4,7 +4,7 @@ Home Assistant card for a Deye hybrid inverter: live power of PV, grid, battery 
 
 One JavaScript file, no build step, no dependencies. Read-only: the card only shows states, it does not control anything.
 
-> Work in progress. The card shows the animated flow diagram with live values and directions; clicks come next.
+> Work in progress. The card shows the animated power flow diagram; more views come next.
 
 ## Install (HACS)
 
@@ -37,6 +37,8 @@ load: sensor.deye_inverter_load_power
 | `invert_grid` | no | `true` if your grid sensor is negative while importing. Default `false` |
 | `invert_battery` | no | `true` if your battery sensor is negative while discharging. Default `false` |
 | `dot_speed` | no | Speed of the moving dots: `2` = twice as fast, `0.5` = twice as slow. Default `1` |
+
+Click a node (or focus it with Tab and press Enter) to open the standard Home Assistant dialog of its sensor; the battery node opens the state of charge.
 
 The dots move faster with more power. With "reduce motion" turned on in the operating system, they are hidden.
 

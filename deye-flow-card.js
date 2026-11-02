@@ -3,7 +3,7 @@
  *
  * Vanilla Web Component: no build step, no dependencies, read-only (no controls).
  */
-const CARD_VERSION = '0.1.4';
+const CARD_VERSION = '0.1.5';
 
 // Temporary name: the old hand-installed card owns `deye-flow-card` until this one replaces it.
 const CARD_TAG = 'deye-flow-card-dev';
@@ -98,6 +98,9 @@ const STYLES = `
   /* Grid outage: grey node and a dashed line, so "no grid" differs from "grid idle at 0 W". */
   .node.off .box { --c: var(--disabled-text-color, #888); }
   .line.off { stroke-dasharray: 2 2; }
+  .node[data-entity] { cursor: pointer; }
+  .node:focus { outline: none; }
+  .node:focus-visible .box { box-shadow: 0 0 0 2px var(--primary-color); }
   /* The loop does not start either; this also hides dots if the setting changes while open. */
   @media (prefers-reduced-motion: reduce) { .dot { display: none; } }
 `;
@@ -197,15 +200,34 @@ class DeyeFlowCard extends HTMLElement {
   }
 
   _build() {
-    if (!this.shadowRoot) this.attachShadow({ mode: 'open' });
+    if (!this.shadowRoot) {
+      this.attachShadow({ mode: 'open' });
+      // Listeners on the shadow root, not on nodes: they survive every rebuild of the inner HTML.
+      this.shadowRoot.addEventListener('click', (e) => this._moreInfo(e.target.closest('[data-entity]')));
+      this.shadowRoot.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const el = e.target.closest('[data-entity]');
+        if (!el) return;
+        e.preventDefault(); // Space would scroll the dashboard
+        this._moreInfo(el);
+      });
+    }
     this.shadowRoot.innerHTML = `
       <style>${STYLES}</style>
       <ha-card>
         <div class="title" id="title"></div>
         ${this._flowHtml()}
       </ha-card>`;
-    // textContent, not innerHTML: the title comes from user YAML.
+    // textContent / dataset, not innerHTML: the title and entity IDs come from user YAML.
     this._el('title').textContent = this._config.title || '';
+    for (const k of Object.keys(NODES)) {
+      // The battery box shows SOC in big digits, so its dialog is the SOC history, not power.
+      const entityId = this._config[k === 'battery' ? 'battery_soc' : k];
+      const node = this._el(`node-${k}`);
+      node.dataset.entity = entityId;
+      node.tabIndex = 0;
+      node.setAttribute('role', 'button');
+    }
     this._flows = {};
     this._built = true;
   }
@@ -239,6 +261,15 @@ class DeyeFlowCard extends HTMLElement {
         <div class="inverter" style="--c:var(--primary-color)"><div class="box"><ha-icon icon="mdi:current-ac"></ha-icon></div></div>
         ${nodes}
       </div>`;
+  }
+
+  // HA's own dialog for an entity (history, attributes). The card only asks for it: the event must
+  // be composed to leave the card's shadow root and bubble up to HA's root element, which opens it.
+  _moreInfo(el) {
+    if (!el || !el.dataset.entity) return;
+    this.dispatchEvent(
+      new CustomEvent('hass-more-info', { detail: { entityId: el.dataset.entity }, bubbles: true, composed: true })
+    );
   }
 
   _setIcon(id, icon) {
